@@ -1,32 +1,33 @@
 # Анализ RFSD — промежуточная аттестация 2
 
-Университет Иннополис · курс «Инженер-архитектор в сфере искусственного интеллекта».
+Курс «Инженер-архитектор в сфере ИИ», Университет Иннополис.
 
 Репозиторий: https://github.com/saharidze/rfsd-innopolis-attestation
 
-## Что сделано
+## Что внутри
 
-Проанализирована выборка из [Russian Financial Statements Database (RFSD)](https://github.com/irlcode/RFSD) — открытой базы годовых неконсолидированных отчётностей российских фирм (2011–2025).
+Разбор выборки из [RFSD](https://github.com/irlcode/RFSD) — открытой базы годовых отчётностей российских компаний.
 
-По требованиям задания:
+По заданию:
 
-- до анализа сокращены данные до **20 колонок** и **1000 строк**;
-- загрузка через **частичное чтение parquet** (row groups на Hugging Face), без скачивания всего файла ~545 MB за 2024 год;
-- описательная статистика, гистограммы, матрица корреляции, scatter plot;
-- графики на **matplotlib / seaborn** с заголовками, подписями осей, легендой и сеткой;
-- интерпретация под каждым блоком и итоговые выводы.
+- не больше **20 колонок** и **1000 строк**;
+- данные тянутся кусками parquet с Hugging Face, без скачивания всего файла (~545 MB за 2024 год);
+- описательная статистика, гистограммы, корреляции, точечные диаграммы;
+- графики на matplotlib / seaborn с подписями и короткими выводами рядом.
+
+Colab: https://colab.research.google.com/github/saharidze/rfsd-innopolis-attestation/blob/main/rfsd_analysis.ipynb
 
 ## Данные
 
-| Параметр | Значение |
+| | |
 |---|---|
-| Источник | [`irlspbru/RFSD`](https://huggingface.co/datasets/irlspbru/RFSD) на Hugging Face |
+| Источник | [`irlspbru/RFSD`](https://huggingface.co/datasets/irlspbru/RFSD) |
 | Год | 2024 |
-| Фильтр | `filed=1` и заполненная выручка (`PL_revenue`) |
-| Размер выборки | 1000 × 20 |
-| Кэш | [`data/rfsd_sample_1000x20.csv`](data/rfsd_sample_1000x20.csv) |
+| Фильтр | сдали отчёт (`filed=1`) и указали выручку |
+| Размер | 1000 × 20 |
+| Файл | [`data/rfsd_sample_1000x20.csv`](data/rfsd_sample_1000x20.csv) |
 
-Колонки (после переименования по `descriptive_names_dict.csv`):
+Колонки (после переименования по словарю авторов RFSD):
 
 `year`, `region`, `age`, `filed`, `simplified`, `outlier`, `okved`,  
 `B_noncurrent_assets`, `B_current_assets`, `B_accounts_receivable`, `B_cash_equivalents`,  
@@ -34,31 +35,29 @@
 `PL_gross_profit`, `PL_revenue`, `PL_cost_of_sales`, `PL_profit_from_sales`,  
 `PL_before_tax`, `PL_net_profit`.
 
-Финансовые величины — в **тысячах рублей**, как в исходных формах.
+Суммы — в тысячах рублей, как в исходных формах.
 
-## Как воспроизвести
+## Как запустить
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-
-# опционально: удалить data/*.csv, чтобы ноутбук заново выгрузил выборку с HF
 jupyter notebook rfsd_analysis.ipynb
 ```
 
-Ноутбук сам подхватит кэш из `data/`, если файл уже есть.
+Если удалить `data/*.csv`, ноутбук заново соберёт выборку с Hugging Face.
 
-## Главные находки
+## Главное из анализа
 
-1. **`B_assets` ≈ `B_liab` (r ≈ 1)** — балансовое тождество «актив = пассив»; sanity-check качества данных / артикуляции RFSD.
-2. **`PL_revenue` и `PL_cost_of_sales` почти детерминированы (|r| ≈ 0.999)**; знак часто отрицательный, потому что строки расходов в сырых формах хранятся со знаком «минус».
-3. **Систематические пропуски у упрощённой отчётности:** ~65% пустых `PL_gross_profit` при `simplified=1` — нельзя наивно `dropna` по полному ОФР.
-4. **Тяжёлые хвосты выручки/активов** (max/median ≫ 10⁴) при `outlier=0` в выборке — для моделей нужны log / winsorize / robust-методы.
+1. Активы и пассивы почти совпадают — баланс сходится, данные выглядят целыми.
+2. Выручка и себестоимость почти один в один; в сырых формах расходы часто со знаком минус.
+3. У упрощённой отчётности дыры в ОФР (~65% пустой валовой прибыли) — наивный `dropna` сместит выборку.
+4. Хвосты выручки огромные, хотя флаг `outlier` здесь молчит — среднее легко перетягивают крупные компании.
 
-Подробный разбор — в [`rfsd_analysis.ipynb`](rfsd_analysis.ipynb). Картинки также сохранены в [`figures/`](figures/).
+Подробности — в [`rfsd_analysis.ipynb`](rfsd_analysis.ipynb), картинки — в [`figures/`](figures/).
 
-## Структура репозитория
+## Файлы
 
 ```
 ├── README.md
@@ -70,12 +69,12 @@ jupyter notebook rfsd_analysis.ipynb
 └── figures/
     ├── histograms.png
     ├── correlation_matrix.png
-    └── scatter_corr_pairs.png
+    ├── scatter_assets_liab.png
+    └── scatter_revenue_cost.png
 ```
 
 ## Ссылки
 
-- Задание: промежуточная аттестация 2 (анализ данных Pandas/Polars)
-- RFSD GitHub: https://github.com/irlcode/RFSD
-- RFSD Hugging Face: https://huggingface.co/datasets/irlspbru/RFSD
+- RFSD: https://github.com/irlcode/RFSD
+- Hugging Face: https://huggingface.co/datasets/irlspbru/RFSD
 - Статья: https://doi.org/10.1038/s41597-025-05150-1
