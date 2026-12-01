@@ -10,3 +10,4 @@ huggingface/
 .ipython/
 .jupyter/
 .matplotlib/
+rfsd_sample_1000x20.csv
